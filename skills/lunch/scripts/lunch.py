@@ -161,8 +161,8 @@ DAYS = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"
 def clemens(page):
     """Veckans Lunchmeny: today's weekday block."""
     today = DAYS[datetime.date.today().weekday()]
-    return [clean(d) for day, d in re.findall(r'<div class="acme[^"]*">(\w+)</div><div class="italic">(.*?)</div>', page)
-            if day == today]
+    return [d for d in (clean(x) for day, x in re.findall(r'<div class="acme[^"]*">(\w+)</div><div class="italic">(.*?)</div>', page)
+                        if day == today) if d != "-"]  # the page writes "-" for a day without lunch
 
 
 def holygreens(page):
