@@ -37,7 +37,8 @@ TOP_N = 5  # this many most-visited places are listed first
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "malmo-lunch")
 PREFS = os.path.join(CONFIG, "prefs.json")
 LOCATION = os.path.join(CONFIG, "location.json")  # office the distances are measured from
-GEO = os.path.join(CONFIG, "geo.json")  # geocode cache {normalized name: [lat, lon] | null}
+GEO = os.path.join(CONFIG, "geo.json")  # per-user geocode cache {normalized name: [lat, lon] | null}, adds to the shipped GEO_SEED
+GEO_SEED = os.path.join(os.path.dirname(__file__), "..", "geo.json")  # same format, ships with the skill: places are fixed, so everyone shares it
 OFFICE = {"name": "Neo4j Malmö (Anckargripsgatan 3)", "lat": 55.6113, "lon": 12.9944}  # default until `location set`
 NOMINATIM = "https://nominatim.openstreetmap.org/search"
 MALMO_BOX = "12.85,55.65,13.15,55.50"  # left,top,right,bottom: bounds geocoding so a name can't match another city
@@ -355,7 +356,8 @@ def metres(a, b):
 def geocode_missing(rows):
     """Look up places absent from the cache, 1 request/s (Nominatim's limit). A miss is cached as null."""
     cache = read_json(GEO, {})
-    todo = [r for r in rows if norm(r["name"]) not in cache]
+    known = {**read_json(GEO_SEED, {}), **cache}
+    todo = [r for r in rows if norm(r["name"]) not in known]
     for i, r in enumerate(todo):
         if i:
             time.sleep(1.1)
@@ -365,7 +367,8 @@ def geocode_missing(rows):
             print(f"geocode {r['name']} skipped: {e}", file=sys.stderr)
             continue
         write_json(GEO, cache)
-    return len(todo), sum(1 for r in rows if cache.get(norm(r["name"])))
+    known.update(cache)
+    return len(todo), sum(1 for r in rows if known.get(norm(r["name"])))
 
 
 def short_distance(m):
@@ -412,7 +415,7 @@ def places(area, by_distance=False):
             if (r["dishes"] or r["summary"]) and r["area"] not in TOO_FAR]
     if area:
         rows = [r for r in rows if r["area"].lower() == area.lower()]
-    cache, here = read_json(GEO, {}), office()
+    cache, here = {**read_json(GEO_SEED, {}), **read_json(GEO, {})}, office()
     for r in rows:
         r["visits"] = visits.get(norm(r["name"]), 0)
         point = cache.get(norm(r["name"]))

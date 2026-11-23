@@ -19,7 +19,7 @@ The script `scripts/lunch.py` (relative to this skill's base directory) fetches 
 ## Settings
 
 - **Language:** "switch to Swedish / English" → `python3 scripts/lunch.py lang swe` (or `eng`), then re-run the list.
-- **Distance:** places show ` · 350 m` (straight line from the office) once their coordinates are cached. If none show, or the user asks for distances, run `python3 scripts/lunch.py geocode` once (about a minute, calls nominatim.openstreetmap.org), then list again. Places the lookup can't find show no distance.
+- **Distance:** places show ` · 350 m` (straight line from the office); coordinates ship with the skill (`geo.json`), so it works out of the box. Places with no coordinates show none. Only if many places lack one (new restaurants), run `python3 scripts/lunch.py geocode` once (about a second per missing place, calls nominatim.openstreetmap.org; results go to the user's own cache), then list again.
 - **Office location:** "I'm at / change the office to X" → `python3 scripts/lunch.py location set "<address>"` (or `"LAT,LON"`); `location` shows the current one. Separate from the language and visit prefs.
 
 ## When things go wrong
