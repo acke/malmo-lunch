@@ -224,5 +224,101 @@
       "url": "https://www.twoforks.se/menu"
     },
     "note": "Lunch mån-fre 11.30-14, ingen lunch idag"
+  },
+  {
+    "name": "Slagthuset",
+    "area": "Hamnen",
+    "menu": {
+      "kind": "slagthuset",
+      "url": "https://slagthuset.se/restaurangen"
+    },
+    "note": "Veckans meny kunde inte hämtas"
+  },
+  {
+    "name": "MiaMarias",
+    "area": "Hamnen",
+    "menu": {
+      "kind": "miamarias",
+      "url": "http://www.miamarias.nu/"
+    },
+    "note": "Veckans meny kunde inte hämtas"
+  },
+  {
+    "name": "Ubåtshallen",
+    "area": "Hamnen",
+    "menu": {
+      "kind": "ubatshallen",
+      "url": "https://www.ubatshallen.se/"
+    },
+    "note": "Veckans meny kunde inte hämtas"
+  },
+  {
+    "name": "Mrs Saigon",
+    "area": "Hamnen",
+    "fixed": true,
+    "url": "https://www.mrs-saigon.se/meny/",
+    "dishes": [
+      "Pho ga, risnudelsoppa med kyckling",
+      "Pho bo, risnudelsoppa med biff",
+      "Pho chay, vegetarisk risnudelsoppa med quorn och tofu",
+      "Bun cha gio, vårrullar med risnudlar och sallad",
+      "Bun chao, sockerrörspinnar med fläskfärs, risnudlar",
+      "Bo xao sa, stekt nötkött med citrongräs, risnudlar",
+      "Bun thit nuong, grillspett av fläsk, risnudlar",
+      "Bun cha ca, hemlagade fiskbullar med dill och chili, risnudlar",
+      "Bun ga xao sa, stekt kyckling med curry och citrongräs, risnudlar",
+      "Bun dau hu xao sa, stekt tofu med citrongräs, risnudlar",
+      "Com bo sate, stekt nötkött med citrongräs och jordnötter, ris",
+      "Com ga xao sa, stekt kyckling med curry och citrongräs, ris",
+      "Com tom banh trang, krispiga räkrullar med sötsur sås, ris"
+    ],
+    "note": "Fast meny (lunchrätterna läses från mrs-saigon.se/meny 2026-11-23, uppdateras för hand)"
+  },
+  {
+    "name": "Miss Wang",
+    "area": "Hamnen",
+    "fixed": true,
+    "url": "https://misswang.se/",
+    "dishes": [
+      "Krispig grillad sidfläsk",
+      "Biff med bambuskott och champinjoner",
+      "Biff med svartpepparsås",
+      "Gongbao kyckling",
+      "Friterad kyckling med sötsursås",
+      "Friterade räkor med sötsursås",
+      "Krispig anka (utan ben)",
+      "Stekt ris med kyckling, biff eller räkor",
+      "Stekta nudlar med kyckling, biff eller räkor",
+      "Bräserad tofu"
+    ],
+    "note": "Fast meny (lunchrätterna läses från misswang.se 2026-11-23, uppdateras för hand)"
+  },
+  {
+    "name": "Laziza Dockan",
+    "area": "Hamnen",
+    "fixed": true,
+    "url": "https://www.laziza.se/",
+    "dishes": [
+      "Libanesisk lunchbuffé med varm och kall meze, sallader, röror och varma grytor"
+    ],
+    "note": "Lunchbuffé, 145 kr (läst från laziza.se 2026-11-23)"
+  },
+  {
+    "name": "Doc Piazza",
+    "area": "Hamnen",
+    "url": "https://www.facebook.com/docpiazza",
+    "note": "Meny på Facebook"
+  },
+  {
+    "name": "Curry Republik",
+    "area": "Hamnen",
+    "url": "https://www.facebook.com/curryrepublik/menu",
+    "note": "Meny på Facebook"
+  },
+  {
+    "name": "Dockside Burgers",
+    "area": "Hamnen",
+    "url": "https://www.facebook.com/DocksideBurgers/",
+    "note": "Meny på Facebook"
   }
 ]

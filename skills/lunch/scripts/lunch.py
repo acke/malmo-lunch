@@ -3,6 +3,7 @@
 
   lunch.py list [--area NAME] [--sort distance]
                                 today's list as ready-to-print text, fetched live (--json: raw rows)
+  lunch.py show NAME            full dishes (with descriptions) and menu link of one place
   lunch.py go NAME              record a visit to NAME
   lunch.py undo NAME            remove one recorded visit to NAME
   lunch.py lang [eng|swe]       show or set the list language (default eng)
@@ -90,6 +91,7 @@ def parse(page):
         s = SUMMARY.search(seg)
         yield {
             "slug": m.group(1),
+            "url": "https://www.menydags.se/restaurang/" + m.group(1),
             "name": clean(m.group(2)),
             "area": clean(area.group(1)) if area else "",
             "dishes": dishes,
@@ -201,6 +203,54 @@ def twoforks(page):
     return [clean(d) for d in re.findall(r"<h2[^>]*>No\. \d+</h2><p[^>]*>(.*?)</p>", page)]
 
 
+def lines(page):
+    """Visible text of a page, one entry per tag-delimited text node, whitespace collapsed."""
+    page = re.sub(r"<(script|style|svg)\b.*?</\1>|<head\b.*?</head>", "", page, flags=re.S)
+    return [t for t in (re.sub(r"\s+", " ", html.unescape(x)).strip() for x in re.split(r"<[^>]+>", page)) if t]
+
+
+def week_is_current(text, label):
+    """True if `label` followed by a week number ('v 48', 'Vecka 48') names this ISO week."""
+    m = re.search(r"%s\s*(\d+)" % label, text)
+    return bool(m) and int(m.group(1)) == datetime.date.today().isocalendar()[1]
+
+
+def slagthuset(page):
+    """Weekly page: today's meat dish, plus the fish and vegetarian dish whose day range ('måndag-onsdag') covers today. Weekdays only."""
+    today, ls = datetime.date.today().weekday(), lines(page)
+    if today > 4 or not week_is_current(" ".join(ls), r"\bv"):
+        return []
+    low = [l.lower() for l in ls]
+    out = []
+    if DAYS[today] in ls:
+        out.append("Kött: " + ls[ls.index(DAYS[today]) + 1])
+    for i, l in enumerate(low):
+        m = re.fullmatch(r"(fisk|vegetariskt) (\w+)-(\w+)", l)
+        names = [d.lower() for d in DAYS]
+        if m and m.group(2) in names and m.group(3) in names and names.index(m.group(2)) <= today <= names.index(m.group(3)):
+            out.append(ls[i].split()[0] + ": " + ls[i + 1])
+    return out
+
+
+def miamarias(page):
+    """Fish, meat, vegetarian per weekday, in page order (three dishes per day, each followed by its price)."""
+    today, ls = datetime.date.today().weekday(), lines(page)
+    if today > 4 or not week_is_current(" ".join(ls), "Vecka"):
+        return []
+    start = next(i for i, l in enumerate(ls) if re.fullmatch(r"Vecka \d+", l))  # later blocks on the page are older weeks
+    dishes = [(l, ls[i + 1]) for i, l in enumerate(ls) if i > start and l in ("Fisk", "Kött", "Vegetariskt")][:15]
+    return ["%s: %s" % d for d in dishes[3 * today:3 * today + 3]] if len(dishes) == 15 else []
+
+
+def ubatshallen(page):
+    """Veckans Meny: Det gröna / Husman / Internationell under today's weekday heading, only while the page's 'Vecka NN' is this week."""
+    today, ls = datetime.date.today().weekday(), lines(page)
+    if today > 4 or not week_is_current(" ".join(ls), "Vecka") or DAYS[today] not in ls:
+        return []
+    block = ls[ls.index(DAYS[today]) + 1:][:6]
+    return ["%s %s" % (block[i], block[i + 1]) for i in (0, 2, 4)] if all(block[i].endswith(":") for i in (0, 2, 4)) else []
+
+
 def rotation(r):
     """Weekly menus that repeat in order: today's dishes from menu `first` in the week of `start`, the next menu each week after."""
     today = datetime.date.today()
@@ -210,7 +260,8 @@ def rotation(r):
     return r["menus"][(r["first"] - 1 + weeks) % len(r["menus"])][DAYS[today.weekday()]]
 
 
-MENUS = {"clemens": clemens, "holygreens": holygreens, "p2": p2, "nordrest": nordrest, "kalhuvet": kalhuvet, "twoforks": twoforks}  # standing.json `menu.kind` -> parser
+MENUS = {"clemens": clemens, "holygreens": holygreens, "p2": p2, "nordrest": nordrest, "kalhuvet": kalhuvet, "twoforks": twoforks,
+         "slagthuset": slagthuset, "miamarias": miamarias, "ubatshallen": ubatshallen}  # standing.json `menu.kind` -> parser
 
 
 def standing():
@@ -231,8 +282,11 @@ def standing():
             except (urllib.error.URLError, http.client.HTTPException) as e:
                 print(f"{s['name']} menu skipped: {e}", file=sys.stderr)
         dishes = [{"name": n, "desc": "", "price": ""} for n in names]
+        note = s.get("note", "")
+        if s.get("url") and not dishes:  # link-only place (menu on Facebook): the link is the content
+            note = f"{note} {s['url']}".strip()
         yield {"slug": "standing-" + norm(s["name"]), "name": s["name"], "area": s["area"], "dishes": dishes,
-               "summary": summarize(dishes) or s.get("note", ""), "standing": s.get("fixed", False)}
+               "summary": summarize(dishes) or note, "standing": s.get("fixed", False), "url": s.get("url") or s.get("menu", {}).get("url", "")}
 
 
 def read_json(path, default):
@@ -399,6 +453,24 @@ def render(rows):
     return "\n".join(out + ["", t["ask"]])
 
 
+def show(name):
+    """Full detail of one place: every dish with its description, and the link to its menu."""
+    key = norm(name)
+    hits = [r for r in places(None) if key in norm(r["name"])]
+    exact = [r for r in hits if norm(r["name"]) == key]
+    if len(exact or hits) != 1:
+        sys.exit(f"ERROR: {'no place' if not hits else 'several places'} match {name!r}" + (": " + ", ".join(r["name"] for r in hits) if hits else ""))
+    r = (exact or hits)[0]
+    out = [f"{r['name']} ({r['area']})"]
+    for d in r["dishes"]:
+        out.append("- " + " ".join(x for x in (d["name"], d["desc"], d["price"] and d["price"] + " kr") if x))
+    if not r["dishes"]:
+        out.append(r["summary"])
+    if r.get("url") and r["url"] not in "\n".join(out):
+        out.append(r["url"])
+    return "\n".join(out)
+
+
 def visit(name, delta):
     p = load_prefs()
     visits = p.setdefault("visits", {})
@@ -422,6 +494,11 @@ if __name__ == "__main__":
         except (urllib.error.URLError, http.client.HTTPException) as e:
             sys.exit(f"ERROR: could not fetch menus: {e}")
         print(json.dumps(rows, ensure_ascii=False, indent=1) if as_json else render(rows))
+    elif a[:1] == ["show"] and len(a) > 1:
+        try:
+            print(show(" ".join(a[1:])))
+        except (urllib.error.URLError, http.client.HTTPException) as e:
+            sys.exit(f"ERROR: could not fetch menus: {e}")
     elif a[:1] in (["go"], ["undo"]) and len(a) > 1:
         visit(" ".join(a[1:]), 1 if a[0] == "go" else -1)
     elif a[:1] == ["lang"] and len(a) <= 2:
