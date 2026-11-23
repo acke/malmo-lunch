@@ -424,14 +424,14 @@ def places(area, by_distance=False):
     for r in rows:
         r["fav"] = r in top
     far = float("inf")  # places without coordinates sort last
-    rows.sort(key=lambda r: (top.index(r) if r["fav"] else TOP_N,
+    rows.sort(key=lambda r: (r["fav"], top.index(r) if r["fav"] else 0,  # favorites last
                              (r["distance_m"] if r["distance_m"] is not None else far) if by_distance else 0,
                              r["name"].lower()))
     return rows
 
 
 def render(rows):
-    """The finished list, ready to paste: most-visited group, then one group per area, continuous numbers."""
+    """The finished list, ready to paste: one group per area, then the most-visited group last, continuous numbers."""
     t = TEXT[lang()]
     if not rows:
         return t["none"]
@@ -448,11 +448,11 @@ def render(rows):
             dist = f" · {short_distance(r['distance_m'])}" if r["distance_m"] is not None else ""
             out.append(f"{n}. {r['name']}{tag}{dist}: {summary}")
 
-    if any(r["fav"] for r in rows):
-        group(t["fav"], [r for r in rows if r["fav"]], counts=True)
     rest = [r for r in rows if not r["fav"]]
     for area in sorted({r["area"] for r in rest}):
         group(area, [r for r in rest if r["area"] == area])
+    if any(r["fav"] for r in rows):
+        group(t["fav"], [r for r in rows if r["fav"]], counts=True)
     return "\n".join(out + ["", t["ask"]])
 
 

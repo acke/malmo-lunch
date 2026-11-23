@@ -1,6 +1,6 @@
 # malmo-lunch
 
-An [Agent Skills](https://agentskills.io) skill: pick today's lunch in Malmö (Hamnen + Centrum). Lists menus, your most-visited places first, you choose. Works in Claude Code, Codex, Cursor, Gemini CLI and any other agent that reads `SKILL.md`.
+An [Agent Skills](https://agentskills.io) skill: pick today's lunch in Malmö (Hamnen + Centrum). Lists menus, your most-visited places last, you choose. Works in Claude Code, Codex, Cursor, Gemini CLI and any other agent that reads `SKILL.md`.
 
 ## Install
 
@@ -58,6 +58,6 @@ Python 3 and network access to `www.menydags.se`, `www.mylunch.se`, `holygreens.
 
 ## Favorites
 
-Learned automatically: each time you pick a place it counts as a visit, and your 5 most-visited places are listed first. Counts are stored per user in `~/.config/malmo-lunch/prefs.json`.
+Learned automatically: each time you pick a place it counts as a visit, and your 5 most-visited places are listed last. You confirm "Going there? (y/n)" after seeing the menu; only yes counts as a visit. Counts are stored per user in `~/.config/malmo-lunch/prefs.json`.
 
 Spec and contracts: [CLAUDE.md](CLAUDE.md).

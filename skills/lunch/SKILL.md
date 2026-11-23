@@ -1,6 +1,6 @@
 ---
 name: lunch
-description: "Pick where to eat lunch today near the Neo4j office in Malmö (Hamnen, Malmö Centrum). Fetches today's menus from ~40 restaurants, lists the user's most-visited places first, lets them choose, and learns favorites from the choice. Use whenever the user asks 'what's for lunch', 'where should we eat', 'lunch today', 'dagens lunch', 'vad ska vi äta', 'any good lunch places nearby', or types /lunch, even if they don't say Malmö. Not for cooking at home or meal planning. Produces one scrollable numbered list of places with today's dishes, then records the pick."
+description: "Pick where to eat lunch today near the Neo4j office in Malmö (Hamnen, Malmö Centrum). Fetches today's menus from ~40 restaurants, lists the user's most-visited places last, lets them choose, and learns favorites from the choice. Use whenever the user asks 'what's for lunch', 'where should we eat', 'lunch today', 'dagens lunch', 'vad ska vi äta', 'any good lunch places nearby', or types /lunch, even if they don't say Malmö. Not for cooking at home or meal planning. Produces one scrollable numbered list of places with today's dishes, then records the pick."
 ---
 
 # Lunch in Malmö
@@ -13,7 +13,7 @@ The script `scripts/lunch.py` (relative to this skill's base directory) fetches 
 
 1. Run `python3 scripts/lunch.py lang && python3 scripts/lunch.py list`. The first line is the language (`eng` or `swe`). Add `--area <Area>` only if the user named one (`Hamnen`, `Malmö Centrum`; `/lunch Hamnen` passes it as an argument). Add `--sort distance` if they ask for the closest places.
 2. Print the list (everything after the language line) as your reply, as plain chat text. It already ends with the question. Only change: with `eng`, translate Swedish dish names and notes to English; keep restaurant names, numbers, order, distances and line layout as they are. With `swe`, print unchanged. Don't use `AskUserQuestion` here: it takes at most 4 options, which forces paging through 40 places, while one long list can be scrolled.
-3. When the user answers with a number or name, run `python3 scripts/lunch.py show "<name>"` and print its output (full dishes with descriptions, then the menu link; with `eng`, translate dish text, keep the link), then record the pick: `python3 scripts/lunch.py go "<name>"`. Don't ask first. The counts are how favorites are learned, and a confirmation step would make people skip it.
+3. When the user answers with a number or name, run `python3 scripts/lunch.py show "<name>"` and print its output (full dishes with descriptions, then the menu link; with `eng`, translate dish text, keep the link), then ask one question: "Going there? (y/n)" (`swe`: "Ska du dit? (j/n)"). Only on yes record the visit: `python3 scripts/lunch.py go "<name>"`. On no, record nothing and let them pick another number. The counts are how favorites are learned, and a pick that is only browsing the menu must not count.
 4. If they say they went somewhere else, or picked wrong: `python3 scripts/lunch.py undo "<name>"`, then `go` the right one.
 
 ## Settings
@@ -33,6 +33,6 @@ The script `scripts/lunch.py` (relative to this skill's base directory) fetches 
 ## Anti-patterns
 
 - Retyping, reordering, shortening or "improving" the list (beyond the `eng` dish translation).
-- Calling `go` when the user is only browsing ("what's there?") and hasn't chosen.
+- Calling `go` before the user answers yes to "Going there?", or when they are only browsing ("what's there?").
 - Adding a manual "save favorite" step. Favorites come from visits only.
 - Reading or showing another person's `prefs.json`.
