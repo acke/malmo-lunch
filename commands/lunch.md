@@ -1,5 +1,5 @@
 ---
-description: Pick today's lunch in Malmö (most-visited first)
+description: Pick today's lunch in Malmö (most-visited last)
 argument-hint: [area]
 ---
 

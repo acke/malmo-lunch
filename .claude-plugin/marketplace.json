@@ -8,7 +8,7 @@
     {
       "name": "malmo-lunch",
       "source": "./",
-      "description": "Pick today's lunch near the Neo4j Malmö office: menus from local restaurants, most-visited places on top (learned per user)."
+      "description": "Pick today's lunch near the Neo4j Malmö office: menus from local restaurants, most-visited places last (learned per user)."
     }
   ]
 }

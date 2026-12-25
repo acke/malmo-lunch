@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Malmö lunch: today's menus from menydags.se + mylunch.se, fixed-menu places, per-user visit counts. Stdlib only.
 
-  lunch.py list [--area NAME]   today's list as ready-to-print text, fetched live (--json: raw rows)
+  lunch.py list [--area NAME] [--sort distance]
+                                today's list as ready-to-print text, fetched live (--json: raw rows)
+  lunch.py show NAME            full dishes (with descriptions) and menu link of one place
   lunch.py go NAME              record a visit to NAME
   lunch.py undo NAME            remove one recorded visit to NAME
+  lunch.py lang [eng|swe]       show or set the list language (default eng)
+  lunch.py location             show the office location distances are measured from
+  lunch.py location set TEXT    set it from an address, or "LAT,LON"
+  lunch.py geocode              look up coordinates for places not yet in the cache (1 request/s)
 """
 import datetime
 import gzip
@@ -11,10 +17,13 @@ import html
 import html.parser
 import http.client
 import json
+import math
 import os
 import re
 import sys
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 BASE = "https://www.menydags.se/lunch/malmo"
@@ -26,8 +35,26 @@ LABELS = {"idag", "green", "local", "world wide", "asia", "dagens", "vegetariskt
 NOT_DISH = re.compile(r"^(?:serveras|serverad|severas|served)\b|\b(?:with|and|stew|served)\b|^vi erbjuder|^\S+(?: - \S+)+$", re.I)
 TOO_FAR = {"Hyllie", "Limhamn", "Möllevången"}  # areas too far from the office
 TOP_N = 5  # this many most-visited places are listed first
-PREFS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
-                     "malmo-lunch", "prefs.json")
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "malmo-lunch")
+PREFS = os.path.join(CONFIG, "prefs.json")
+LOCATION = os.path.join(CONFIG, "location.json")  # office the distances are measured from
+GEO = os.path.join(CONFIG, "geo.json")  # per-user geocode cache {normalized name: [lat, lon] | null}, adds to the shipped GEO_SEED
+GEO_SEED = os.path.join(os.path.dirname(__file__), "..", "geo.json")  # same format, ships with the skill: places are fixed, so everyone shares it
+OFFICE = {"name": "Neo4j Malmö (Anckargripsgatan 3)", "lat": 55.6113, "lon": 12.9944}  # default until `location set`
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+MALMO_BOX = "12.85,55.65,13.15,55.50"  # left,top,right,bottom: bounds geocoding so a name can't match another city
+
+LANGS = ("eng", "swe")
+TEXT = {
+    "eng": {"today": "Today is {day} {date}, {n} places.", "fav": "★ Most visited", "fixed": "fixed menu",
+            "ask": "Which number (or name) are you going to?",
+            "none": "No lunch places found today (weekend or holiday?).",
+            "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]},
+    "swe": {"today": "Idag är det {day} {date}, {n} ställen.", "fav": "★ Mest besökta", "fixed": "fast meny",
+            "ask": "Vilket nummer (eller namn) går du till?",
+            "none": "Inga lunchställen hittades idag (helg eller helgdag?).",
+            "days": ["mån", "tis", "ons", "tor", "fre", "lör", "sön"]},
+}
 
 CARD = re.compile(r'<a [^>]*href="/restaurang/([^"]+)"[^>]*><h3[^>]*>(.*?)</h3>')
 AREA = re.compile(r'<p[^>]*><span[^>]*>(?:\s|<!-- -->)*([^<]+)</span></p>')
@@ -66,6 +93,7 @@ def parse(page):
         s = SUMMARY.search(seg)
         yield {
             "slug": m.group(1),
+            "url": "https://www.menydags.se/restaurang/" + m.group(1),
             "name": clean(m.group(2)),
             "area": clean(area.group(1)) if area else "",
             "dishes": dishes,
@@ -135,8 +163,8 @@ DAYS = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"
 def clemens(page):
     """Veckans Lunchmeny: today's weekday block."""
     today = DAYS[datetime.date.today().weekday()]
-    return [clean(d) for day, d in re.findall(r'<div class="acme[^"]*">(\w+)</div><div class="italic">(.*?)</div>', page)
-            if day == today]
+    return [d for d in (clean(x) for day, x in re.findall(r'<div class="acme[^"]*">(\w+)</div><div class="italic">(.*?)</div>', page)
+                        if day == today) if d != "-"]  # the page writes "-" for a day without lunch
 
 
 def holygreens(page):
@@ -158,6 +186,63 @@ def nordrest(page):
         if 'data-sv="%s"' % today in day[:400]:
             return [clean(d) for d in re.findall(r'class="castit-dish__title" data-sv="([^"]*)"', day)]
     return []
+
+
+def kalhuvet(page):
+    """Today's two dishes under the weekday <h4>, only while the page's "V.NN" label is the current ISO week (the menu is replaced weekly)."""
+    today = datetime.date.today()
+    week = re.search(r"V\.\s*(\d+)", clean(page))
+    if not week or int(week.group(1)) != today.isocalendar()[1]:
+        return []
+    m = re.search(r"<h4[^>]*>\s*%s\s*</h4>(.*?)(?:<h4|$)" % DAYS[today.weekday()], page, re.S | re.I)
+    return [clean(d).lstrip("- ") for d in re.findall(r"<p[^>]*>(.*?)</p>", m.group(1))] if m else []
+
+
+def twoforks(page):
+    """Lunch bowls (No. 1-3, the same all week, changed seasonally): Mon-Fri only, Saturday has no bowls."""
+    if datetime.date.today().weekday() > 4:
+        return []
+    return [clean(d) for d in re.findall(r"<h2[^>]*>No\. \d+</h2><p[^>]*>(.*?)</p>", page)]
+
+
+def lines(page):
+    """Visible text of a page, one entry per tag-delimited text node, whitespace collapsed."""
+    page = re.sub(r"<(script|style|svg)\b.*?</\1>|<head\b.*?</head>", "", page, flags=re.S)
+    return [t for t in (re.sub(r"\s+", " ", html.unescape(x)).strip() for x in re.split(r"<[^>]+>", page)) if t]
+
+
+def week_is_current(text, label):
+    """True if `label` followed by a week number ('v 48', 'Vecka 48') names this ISO week."""
+    m = re.search(r"%s\s*(\d+)" % label, text)
+    return bool(m) and int(m.group(1)) == datetime.date.today().isocalendar()[1]
+
+
+def slagthuset(page):
+    """Weekly page: today's meat dish, plus the fish and vegetarian dish whose day range ('måndag-onsdag') covers today. Weekdays only."""
+    today, ls = datetime.date.today().weekday(), lines(page)
+    if today > 4 or not week_is_current(" ".join(ls), r"\bv"):
+        return []
+    low = [l.lower() for l in ls]
+    out = []
+    if DAYS[today] in ls:
+        out.append("Kött: " + ls[ls.index(DAYS[today]) + 1])
+    for i, l in enumerate(low):
+        m = re.fullmatch(r"(fisk|vegetariskt) (\w+)-(\w+)", l)
+        names = [d.lower() for d in DAYS]
+        if m and m.group(2) in names and m.group(3) in names and names.index(m.group(2)) <= today <= names.index(m.group(3)):
+            out.append(ls[i].split()[0] + ": " + ls[i + 1])
+    return out
+
+
+
+
+def ubatshallen(page):
+    """Veckans Meny: Det gröna / Husman / Internationell under today's weekday heading, only while the page's 'Vecka NN' is this week."""
+    today, ls = datetime.date.today().weekday(), lines(page)
+    if today > 4 or not week_is_current(" ".join(ls), "Vecka") or DAYS[today] not in ls:
+        return []
+    block = ls[ls.index(DAYS[today]) + 1:][:6]
+    return ["%s %s" % (block[i], block[i + 1]) for i in (0, 2, 4)] if all(block[i].endswith(":") for i in (0, 2, 4)) else []
 
 
 BOXES = ("div", "section", "article", "aside", "header", "footer", "main", "nav", "a")  # tags an Elementor container can render as
@@ -259,7 +344,8 @@ def rotation(r):
     return r["menus"][(r["first"] - 1 + weeks) % len(r["menus"])][DAYS[today.weekday()]]
 
 
-MENUS = {"clemens": clemens, "holygreens": holygreens, "p2": p2, "nordrest": nordrest, "miamarias": miamarias}  # standing.json `menu.kind` -> parser
+MENUS = {"clemens": clemens, "holygreens": holygreens, "p2": p2, "nordrest": nordrest, "kalhuvet": kalhuvet, "twoforks": twoforks,
+         "slagthuset": slagthuset, "miamarias": miamarias, "ubatshallen": ubatshallen}  # standing.json `menu.kind` -> parser
 
 
 def standing():
@@ -280,26 +366,103 @@ def standing():
             except (urllib.error.URLError, http.client.HTTPException) as e:
                 print(f"{s['name']} menu skipped: {e}", file=sys.stderr)
         dishes = [{"name": n, "desc": "", "price": ""} for n in names]
+        note = s.get("note", {}).get(lang(), "")  # {"eng": ..., "swe": ...}: the script's own text, so it follows `lang`
+        if s.get("url") and not dishes:  # link-only place (menu on Facebook): the link is the content
+            note = f"{note} {s['url']}".strip()
         yield {"slug": "standing-" + norm(s["name"]), "name": s["name"], "area": s["area"], "dishes": dishes,
-               "summary": summarize(dishes) or s.get("note", ""), "standing": s.get("fixed", False)}
+               "summary": summarize(dishes) or note, "standing": s.get("fixed", False), "url": s.get("url") or s.get("menu", {}).get("url", "")}
+
+
+def read_json(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
 
 
 def load_prefs():
-    try:
-        with open(PREFS) as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return {"visits": {}}
+    return read_json(PREFS, {"visits": {}})
 
 
 def save_prefs(p):
-    os.makedirs(os.path.dirname(PREFS), exist_ok=True)
-    with open(PREFS, "w") as f:
-        json.dump(p, f, indent=2, ensure_ascii=False)
+    write_json(PREFS, p)
 
 
-def places(area):
-    """Fetch every source live, merge, and return today's rows, most-visited first. Nothing is cached."""
+def lang():
+    return load_prefs().get("lang", LANGS[0])
+
+
+def set_lang(value):
+    p = load_prefs()
+    p["lang"] = value
+    save_prefs(p)
+
+
+def office():
+    return read_json(LOCATION, OFFICE)
+
+
+def geocode_text(text, bounded):
+    """First Nominatim hit for `text` as [lat, lon], or None. `bounded` limits it to the Malmö box."""
+    q = {"format": "jsonv2", "limit": 1, "countrycodes": "se", "q": text}
+    if bounded:
+        q.update(viewbox=MALMO_BOX, bounded=1)
+    hits = json.loads(get(f"{NOMINATIM}?{urllib.parse.urlencode(q)}"))
+    return [float(hits[0]["lat"]), float(hits[0]["lon"])] if hits else None
+
+
+def set_location(text):
+    """Store the office as `LAT,LON`, or geocode `text` as an address."""
+    m = re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*", text)
+    point = [float(m.group(1)), float(m.group(2))] if m else geocode_text(text, bounded=False)
+    if not point:
+        sys.exit(f"ERROR: no match for {text!r}")
+    loc = {"name": text, "lat": point[0], "lon": point[1]}
+    write_json(LOCATION, loc)
+    return loc
+
+
+def metres(a, b):
+    """Straight-line distance between two [lat, lon] points (haversine)."""
+    p1, p2 = math.radians(a[0]), math.radians(b[0])
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(b[1] - a[1]) / 2) ** 2
+    return 2 * 6371000 * math.asin(math.sqrt(h))
+
+
+def geocode_missing(rows):
+    """Look up places absent from the cache, 1 request/s (Nominatim's limit). A miss is cached as null."""
+    cache = read_json(GEO, {})
+    known = {**read_json(GEO_SEED, {}), **cache}
+    todo = [r for r in rows if norm(r["name"]) not in known]
+    for i, r in enumerate(todo):
+        if i:
+            time.sleep(1.1)
+        try:
+            cache[norm(r["name"])] = geocode_text(f"{r['name']}, Malmö", bounded=True)
+        except (urllib.error.URLError, http.client.HTTPException, ValueError) as e:
+            print(f"geocode {r['name']} skipped: {e}", file=sys.stderr)
+            continue
+        write_json(GEO, cache)
+    known.update(cache)
+    return len(todo), sum(1 for r in rows if known.get(norm(r["name"])))
+
+
+def short_distance(m):
+    return f"{round(m, -1):.0f} m" if m < 1000 else f"{m / 1000:.1f} km"
+
+
+def places(area, by_distance=False):
+    """Fetch every source live, merge, and return today's rows, most-visited first. Menus are never cached.
+
+    `distance_m` is the straight-line distance from the office, from coordinates cached by `geocode`; None if unknown.
+    """
     seen = {}
     for n in range(1, MAX_PAGES + 1):
         try:
@@ -335,20 +498,28 @@ def places(area):
             if (r["dishes"] or r["summary"]) and r["area"] not in TOO_FAR]
     if area:
         rows = [r for r in rows if r["area"].lower() == area.lower()]
+    cache, here = {**read_json(GEO_SEED, {}), **read_json(GEO, {})}, office()
     for r in rows:
         r["visits"] = visits.get(norm(r["name"]), 0)
+        point = cache.get(norm(r["name"]))
+        r["distance_m"] = round(metres([here["lat"], here["lon"]], point)) if point else None
     top = sorted((r for r in rows if r["visits"]), key=lambda r: (-r["visits"], r["name"].lower()))[:TOP_N]
     for r in rows:
         r["fav"] = r in top
-    rows.sort(key=lambda r: (top.index(r) if r["fav"] else TOP_N, r["name"].lower()))
+    far = float("inf")  # places without coordinates sort last
+    rows.sort(key=lambda r: (r["fav"], top.index(r) if r["fav"] else 0,  # favorites last
+                             (r["distance_m"] if r["distance_m"] is not None else far) if by_distance else 0,
+                             r["name"].lower()))
     return rows
 
 
 def render(rows):
-    """The finished list, ready to paste: most-visited group, then one group per area, continuous numbers."""
+    """The finished list, ready to paste: one group per area, then the most-visited group last, continuous numbers."""
+    t = TEXT[lang()]
     if not rows:
-        return "No lunch places found today (weekend or holiday?)."
-    out, n = [f"Today is {datetime.date.today():%a %Y-%m-%d}, {len(rows)} places."], 0
+        return t["none"]
+    today = datetime.date.today()
+    out, n = [t["today"].format(day=t["days"][today.weekday()], date=today.isoformat(), n=len(rows))], 0
 
     def group(title, group_rows, counts=False):
         nonlocal n
@@ -356,15 +527,34 @@ def render(rows):
         for r in group_rows:
             n += 1
             summary = r["summary"] if len(r["summary"]) <= 100 else r["summary"][:99] + "…"
-            tag = (" (fast meny)" if r.get("standing") else "") + (f" ({r['visits']}×)" if counts else "")
-            out.append(f"{n}. {r['name']}{tag}: {summary}")
+            tag = (f" ({t['fixed']})" if r.get("standing") else "") + (f" ({r['visits']}×)" if counts else "")
+            dist = f" · {short_distance(r['distance_m'])}" if r["distance_m"] is not None else ""
+            out.append(f"{n}. {r['name']}{tag}{dist}: {summary}")
 
-    if any(r["fav"] for r in rows):
-        group("★ Most visited", [r for r in rows if r["fav"]], counts=True)
     rest = [r for r in rows if not r["fav"]]
     for area in sorted({r["area"] for r in rest}):
         group(area, [r for r in rest if r["area"] == area])
-    return "\n".join(out + ["", "Which number (or name) are you going to?"])
+    if any(r["fav"] for r in rows):
+        group(t["fav"], [r for r in rows if r["fav"]], counts=True)
+    return "\n".join(out + ["", t["ask"]])
+
+
+def show(name):
+    """Full detail of one place: every dish with its description, and the link to its menu."""
+    key = norm(name)
+    hits = [r for r in places(None) if key in norm(r["name"])]
+    exact = [r for r in hits if norm(r["name"]) == key]
+    if len(exact or hits) != 1:
+        sys.exit(f"ERROR: {'no place' if not hits else 'several places'} match {name!r}" + (": " + ", ".join(r["name"] for r in hits) if hits else ""))
+    r = (exact or hits)[0]
+    out = [f"{r['name']} ({r['area']})"]
+    for d in r["dishes"]:
+        out.append("- " + " ".join(x for x in (d["name"], d["desc"], d["price"] and d["price"] + " kr") if x))
+    if not r["dishes"]:
+        out.append(r["summary"])
+    if r.get("url") and r["url"] not in "\n".join(out):
+        out.append(r["url"])
+    return "\n".join(out)
 
 
 def visit(name, delta):
@@ -383,13 +573,36 @@ if __name__ == "__main__":
     if a[:1] == ["list"]:
         flags = a[1:]
         as_json = "--json" in flags
-        flags = [f for f in flags if f != "--json"]
+        by_distance = "--sort" in flags and flags[flags.index("--sort") + 1:][:1] == ["distance"]
+        area = flags[flags.index("--area") + 1] if "--area" in flags[:-1] else None
         try:
-            rows = places(flags[1] if flags[:1] == ["--area"] and len(flags) > 1 else None)
+            rows = places(area, by_distance)
         except (urllib.error.URLError, http.client.HTTPException) as e:
             sys.exit(f"ERROR: could not fetch menus: {e}")
         print(json.dumps(rows, ensure_ascii=False, indent=1) if as_json else render(rows))
+    elif a[:1] == ["show"] and len(a) > 1:
+        try:
+            print(show(" ".join(a[1:])))
+        except (urllib.error.URLError, http.client.HTTPException) as e:
+            sys.exit(f"ERROR: could not fetch menus: {e}")
     elif a[:1] in (["go"], ["undo"]) and len(a) > 1:
         visit(" ".join(a[1:]), 1 if a[0] == "go" else -1)
+    elif a[:1] == ["lang"] and len(a) <= 2:
+        if len(a) == 2:
+            if a[1] not in LANGS:
+                sys.exit(f"ERROR: language must be one of {', '.join(LANGS)}")
+            set_lang(a[1])
+        print(lang())
+    elif a[:1] == ["location"] and (len(a) == 1 or a[1] == "set" and len(a) > 2):
+        try:
+            print(json.dumps(set_location(" ".join(a[2:])) if len(a) > 1 else office(), ensure_ascii=False))
+        except (urllib.error.URLError, http.client.HTTPException, ValueError) as e:
+            sys.exit(f"ERROR: could not look up location: {e}")
+    elif a == ["geocode"]:
+        try:
+            asked, known = geocode_missing(places(None))
+        except (urllib.error.URLError, http.client.HTTPException) as e:
+            sys.exit(f"ERROR: could not fetch menus: {e}")
+        print(json.dumps({"looked_up": asked, "with_coordinates": known}))
     else:
         sys.exit(__doc__)

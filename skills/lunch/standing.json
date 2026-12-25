@@ -10,7 +10,7 @@
       "Mapo Biang",
       "Tonkotsu Ramen"
     ],
-    "note": "Fast meny (lista läst från deras egen meny 2026-11-10, uppdateras för hand)"
+    "note": {"eng": "Fixed menu (list read from their own menu 2026-11-10, updated by hand)", "swe": "Fast meny (lista läst från deras egen meny 2026-11-10, uppdateras för hand)"}
   },
   {
     "name": "Holy Greens",
@@ -26,9 +26,9 @@
     "area": "Hamnen",
     "menu": {
       "kind": "clemens",
-      "url": "http://www.clemenskott.se/"
+      "url": "https://www.clemenskott.se/"
     },
-    "note": "Veckans lunchmeny kunde inte hämtas"
+    "note": {"eng": "No lunch published today", "swe": "Ingen lunch publicerad idag"}
   },
   {
     "name": "P2",
@@ -37,7 +37,7 @@
       "kind": "p2",
       "url": "https://restaurangp2.se/"
     },
-    "note": "Veckans meny kunde inte hämtas"
+    "note": {"eng": "This week's menu could not be fetched", "swe": "Veckans meny kunde inte hämtas"}
   },
   {
     "name": "Aro Deli",
@@ -53,7 +53,7 @@
       "Alba",
       "Napoli"
     ],
-    "note": "Fast meny, focaccia (lista läst från deras egen meny 2026-11-11, uppdateras för hand)"
+    "note": {"eng": "Fixed menu, focaccia (list read from their own menu 2026-11-11, updated by hand)", "swe": "Fast meny, focaccia (lista läst från deras egen meny 2026-11-11, uppdateras för hand)"}
   },
   {
     "name": "Restaurang Orkanen",
@@ -62,7 +62,7 @@
       "kind": "nordrest",
       "url": "https://www.nordrest.se/restaurang/restaurang-orkanen/"
     },
-    "note": "Veckans buffé kunde inte hämtas"
+    "note": {"eng": "This week's buffet could not be fetched", "swe": "Veckans buffé kunde inte hämtas"}
   },
   {
     "name": "Locali",
@@ -76,7 +76,7 @@
       "Porkchop Katsu",
       "Cauliflower Katsu"
     ],
-    "note": "Fast meny, pokébowls (lista läst från deras egen sida 2026-11-13, uppdateras för hand)"
+    "note": {"eng": "Fixed menu, poké bowls (list read from their own site 2026-11-13, updated by hand)", "swe": "Fast meny, pokébowls (lista läst från deras egen sida 2026-11-13, uppdateras för hand)"}
   },
   {
     "name": "Masala Kitchen & Bar",
@@ -205,15 +205,120 @@
       "Rogan Josh",
       "Jhinga Korma"
     ],
-    "note": "Veckomenyn kunde inte läsas (menyerna roterar var fjärde vecka, lästa från menybilderna på masalakitchen.se/lunch 2026-11-13)"
+    "note": {"eng": "This week's menu could not be read (menus rotate every four weeks, read from the menu images on masalakitchen.se/lunch 2026-11-13)", "swe": "Veckomenyn kunde inte läsas (menyerna roterar var fjärde vecka, lästa från menybilderna på masalakitchen.se/lunch 2026-11-13)"}
   },
   {
-    "name": "Miamarias",
+    "name": "Kålhuvet",
+    "area": "Malmö Centrum",
+    "menu": {
+      "kind": "kalhuvet",
+      "url": "https://www.kalhuvet.se/meny"
+    },
+    "note": {"eng": "Lunch Tue-Fri 11.30-14, Sat 12-14.30; no menu today (closed Mon/Sun or this week's menu not updated)", "swe": "Lunch tis-fre 11.30-14, lör 12-14.30; ingen meny idag (stängt mån/sön eller veckans meny ej uppdaterad)"}
+  },
+  {
+    "name": "Two Forks",
+    "area": "Malmö Centrum",
+    "menu": {
+      "kind": "twoforks",
+      "url": "https://www.twoforks.se/menu"
+    },
+    "note": {"eng": "Lunch Mon-Fri 11.30-14, no lunch today", "swe": "Lunch mån-fre 11.30-14, ingen lunch idag"}
+  },
+  {
+    "name": "Slagthuset",
+    "area": "Hamnen",
+    "menu": {
+      "kind": "slagthuset",
+      "url": "https://slagthuset.se/restaurangen"
+    },
+    "note": {"eng": "This week's menu could not be fetched", "swe": "Veckans meny kunde inte hämtas"}
+  },
+  {
+    "name": "MiaMarias",
     "area": "Hamnen",
     "menu": {
       "kind": "miamarias",
       "url": "https://miamarias.nu/"
     },
-    "note": "Ingen meny idag (stängt, eller veckomenyn är inte uppe)"
+    "note": {"eng": "This week's menu could not be fetched", "swe": "Veckans meny kunde inte hämtas"}
+  },
+  {
+    "name": "Ubåtshallen",
+    "area": "Hamnen",
+    "menu": {
+      "kind": "ubatshallen",
+      "url": "https://www.ubatshallen.se/"
+    },
+    "note": {"eng": "This week's menu could not be fetched", "swe": "Veckans meny kunde inte hämtas"}
+  },
+  {
+    "name": "Mrs Saigon",
+    "area": "Hamnen",
+    "fixed": true,
+    "url": "https://www.mrs-saigon.se/meny/",
+    "dishes": [
+      "Pho ga, risnudelsoppa med kyckling",
+      "Pho bo, risnudelsoppa med biff",
+      "Pho chay, vegetarisk risnudelsoppa med quorn och tofu",
+      "Bun cha gio, vårrullar med risnudlar och sallad",
+      "Bun chao, sockerrörspinnar med fläskfärs, risnudlar",
+      "Bo xao sa, stekt nötkött med citrongräs, risnudlar",
+      "Bun thit nuong, grillspett av fläsk, risnudlar",
+      "Bun cha ca, hemlagade fiskbullar med dill och chili, risnudlar",
+      "Bun ga xao sa, stekt kyckling med curry och citrongräs, risnudlar",
+      "Bun dau hu xao sa, stekt tofu med citrongräs, risnudlar",
+      "Com bo sate, stekt nötkött med citrongräs och jordnötter, ris",
+      "Com ga xao sa, stekt kyckling med curry och citrongräs, ris",
+      "Com tom banh trang, krispiga räkrullar med sötsur sås, ris"
+    ],
+    "note": {"eng": "Fixed menu (lunch dishes read from mrs-saigon.se/meny 2026-11-23, updated by hand)", "swe": "Fast meny (lunchrätterna läses från mrs-saigon.se/meny 2026-11-23, uppdateras för hand)"}
+  },
+  {
+    "name": "Miss Wang",
+    "area": "Hamnen",
+    "fixed": true,
+    "url": "https://misswang.se/",
+    "dishes": [
+      "Krispig grillad sidfläsk",
+      "Biff med bambuskott och champinjoner",
+      "Biff med svartpepparsås",
+      "Gongbao kyckling",
+      "Friterad kyckling med sötsursås",
+      "Friterade räkor med sötsursås",
+      "Krispig anka (utan ben)",
+      "Stekt ris med kyckling, biff eller räkor",
+      "Stekta nudlar med kyckling, biff eller räkor",
+      "Bräserad tofu"
+    ],
+    "note": {"eng": "Fixed menu (lunch dishes read from misswang.se 2026-11-23, updated by hand)", "swe": "Fast meny (lunchrätterna läses från misswang.se 2026-11-23, uppdateras för hand)"}
+  },
+  {
+    "name": "Laziza Dockan",
+    "area": "Hamnen",
+    "fixed": true,
+    "url": "https://www.laziza.se/",
+    "dishes": [
+      "Libanesisk lunchbuffé med varm och kall meze, sallader, röror och varma grytor"
+    ],
+    "note": {"eng": "Lunch buffet, 145 kr (read from laziza.se 2026-11-23)", "swe": "Lunchbuffé, 145 kr (läst från laziza.se 2026-11-23)"}
+  },
+  {
+    "name": "Doc Piazza",
+    "area": "Hamnen",
+    "url": "https://www.facebook.com/docpiazza",
+    "note": {"eng": "Menu on Facebook", "swe": "Meny på Facebook"}
+  },
+  {
+    "name": "Curry Republik",
+    "area": "Hamnen",
+    "url": "https://www.facebook.com/curryrepublik/menu",
+    "note": {"eng": "Menu on Facebook", "swe": "Meny på Facebook"}
+  },
+  {
+    "name": "Dockside Burgers",
+    "area": "Hamnen",
+    "url": "https://www.facebook.com/DocksideBurgers/",
+    "note": {"eng": "Menu on Facebook", "swe": "Meny på Facebook"}
   }
 ]
