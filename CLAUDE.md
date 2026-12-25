@@ -25,3 +25,4 @@ Agent Skills skill (also packaged as a Claude Code plugin, adds `/lunch`): pick 
 
 - Don't add other sources/caches unless menydags breaks; if the HTML changes, fix the regexes in `lunch.py`.
 - "Gäller hela vecka" items are standing dishes, not today's lunch; never list them as today's.
+- Test commands that write prefs (`lang`, `go`, `undo`, `location set`, `geocode`) with `XDG_CONFIG_HOME` set to a temp dir: the real `~/.config/malmo-lunch` holds the user's visit counts, and the sandbox blocks writes there.
