@@ -52,7 +52,7 @@ Python 3 and network access to `www.menydags.se`, `www.mylunch.se`, `holygreens.
 
 ## Settings
 
-- Language: `lunch.py lang swe` or `lunch.py lang eng` (default `eng`). Stored in `prefs.json`. With `eng` the agent translates dish names.
+- Language: `lunch.py lang swe` or `lunch.py lang eng` (default `eng`). Stored in `prefs.json`. With `eng` the script prints its own text and notes in English and the agent translates dish names.
 - Office location: `lunch.py location set "<address>"` (or `"LAT,LON"`). Stored in `~/.config/malmo-lunch/location.json`, default Anckargripsgatan 3, Malmö.
 - Distance (proof of concept): run `lunch.py geocode` once to look up coordinates (needs `nominatim.openstreetmap.org`, about a minute). Lists then show `· 350 m` straight-line from the office, and `list --sort distance` orders by it. Places the lookup can't find show no distance.
 

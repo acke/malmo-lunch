@@ -283,7 +283,7 @@ def standing():
             except (urllib.error.URLError, http.client.HTTPException) as e:
                 print(f"{s['name']} menu skipped: {e}", file=sys.stderr)
         dishes = [{"name": n, "desc": "", "price": ""} for n in names]
-        note = s.get("note", "")
+        note = s.get("note", {}).get(lang(), "")  # {"eng": ..., "swe": ...}: the script's own text, so it follows `lang`
         if s.get("url") and not dishes:  # link-only place (menu on Facebook): the link is the content
             note = f"{note} {s['url']}".strip()
         yield {"slug": "standing-" + norm(s["name"]), "name": s["name"], "area": s["area"], "dishes": dishes,
